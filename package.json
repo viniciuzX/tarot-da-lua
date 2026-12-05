@@ -1,0 +1,1 @@
+{"description":"Tarot da Lua — leituras de tarot online com pagamento via Stripe Checkout","engines":{"node":">=18"},"license":"UNLICENSED","main":"server.js","name":"tarot-da-lua","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}

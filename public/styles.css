@@ -1,0 +1,49 @@
+:root{--plum:#1a0b2e;--plum2:#2a1445;--gold:#d4af37;--gold2:#f5d76e;--cream:#f7ead7;--ink:#f3e9ff;--muted:#c9b8e0;--green:#25d366}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:radial-gradient(1200px 600px at 50% -10%,#3b1d5e,var(--plum) 60%);color:var(--ink);font-family:Georgia,'Times New Roman',serif;min-height:100vh}
+a{color:var(--gold2)}
+header{position:sticky;top:0;z-index:20;background:rgba(26,11,46,.92);backdrop-filter:blur(8px);border-bottom:1px solid #d4af3755;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h1{font-size:22px;letter-spacing:2px;color:var(--gold2)}
+header h1 span{font-size:12px;display:block;letter-spacing:4px;color:var(--muted)}
+nav.top{display:flex;gap:6px;flex-wrap:wrap}
+nav.top button,.btn{background:transparent;border:1px solid var(--gold);color:var(--gold2);padding:9px 14px;border-radius:999px;cursor:pointer;font-size:14px}
+nav.top button.active,.btn.primary{background:linear-gradient(135deg,#d4af37,#a67c00);color:#1a0b2e;font-weight:700;border-color:transparent}
+.btn.green{background:var(--green);color:#062b16;border:none;font-weight:700}
+.btn.dark{background:#111;color:#fff;border-color:#444}
+main{max-width:920px;margin:0 auto;padding:20px 16px 110px}
+.hero{text-align:center;padding:34px 12px 10px;animation:floaty 6s ease-in-out infinite}
+.hero .moon{font-size:64px;filter:drop-shadow(0 0 24px #d4af37aa)}
+.hero h2{font-size:34px;line-height:1.15;margin:10px 0}
+.hero p{color:var(--muted);max-width:560px;margin:0 auto 16px;line-height:1.6}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes reveal{from{transform:rotateY(90deg) scale(.9);opacity:0}to{transform:rotateY(0) scale(1);opacity:1}}
+@keyframes shine{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0}
+.service{background:linear-gradient(160deg,#2a1445,#1a0b2e);border:1px solid #d4af3766;border-radius:18px;padding:18px}
+.service h3{color:var(--gold2);margin-bottom:6px}
+.service .price{font-size:26px;margin:8px 0}
+.service p{color:var(--muted);line-height:1.5;font-size:14px}
+.view{display:none}.view.on{display:block}
+form{background:#ffffff0d;border:1px solid #d4af3755;border-radius:18px;padding:18px;margin:16px 0}
+label{display:block;margin:12px 0 4px;color:var(--gold2)}
+input,select,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #d4af3766;background:#1a0b2e;color:var(--ink);font-size:16px}
+textarea{min-height:90px}
+.tarot-card{width:220px;height:340px;margin:10px auto;border-radius:16px;border:3px double var(--gold);background:linear-gradient(160deg,#3b1d5e,#1a0b2e);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:18px;text-align:center;animation:reveal .8s ease both;box-shadow:0 10px 40px #000a,0 0 30px #d4af3733;position:relative;overflow:hidden}
+.tarot-card::after{content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#f5d76e33 50%,transparent 70%);background-size:200% 100%;animation:shine 3s linear infinite;pointer-events:none}
+.tarot-card.inverted .art{transform:rotate(180deg)}
+.tarot-card .arc{font-size:11px;letter-spacing:3px;color:var(--muted)}
+.tarot-card .art{font-size:64px;color:var(--gold2)}
+.tarot-card .name{font-size:20px;color:var(--cream)}
+.tarot-card .kw{font-size:12px;color:var(--muted)}
+.badge{display:inline-block;background:#d4af37;color:#1a0b2e;font-weight:700;border-radius:999px;padding:3px 10px;font-size:12px}
+.cards-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.reading{background:#ffffff0d;border:1px solid #d4af3755;border-radius:18px;padding:18px;margin:16px 0;line-height:1.7;white-space:pre-wrap}
+.notice{background:#d4af3722;border:1px solid var(--gold);border-radius:12px;padding:12px;margin:12px 0;line-height:1.5}
+.error{background:#ff5a5a22;border:1px solid #ff5a5a;border-radius:12px;padding:12px;margin:12px 0}
+.small{color:var(--muted);font-size:13px;line-height:1.5}
+.bottomnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:30;background:#1a0b2e;border-top:1px solid #d4af3755;padding:8px 4px calc(8px + env(safe-area-inset-bottom));justify-content:space-around}
+.bottomnav button{background:none;border:none;color:var(--muted);font-size:13px;padding:8px}
+.bottomnav button.active{color:var(--gold2)}
+@media(max-width:640px){nav.top{display:none}.bottomnav{display:flex}header h1{font-size:19px}.hero h2{font-size:27px}.tarot-card{width:200px;height:320px}main{padding-bottom:130px}}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #ffffff22;padding:8px;text-align:left}
+.progress{height:12px;background:#ffffff22;border-radius:999px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,#d4af37,#f5d76e)}

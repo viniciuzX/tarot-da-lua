@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tarot da Lua — Leituras de Tarot</title>
+<meta name="description" content="Tarot da Lua: primeira pergunta grátis. Leituras de tarot online com Pix, cartão de crédito e débito.">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header>
+  <h1>🌙 TAROT DA LUA <span>LEITURAS • REFLEXÃO • AUTOCONHECIMENTO</span></h1>
+  <nav class="top" id="topnav">
+    <button data-view="inicio" class="active">Início</button>
+    <button data-view="leitura">Fazer pergunta</button>
+    <button data-view="minhas">Minhas tiragens</button>
+    <button data-view="painel">Painel</button>
+    <button data-view="politicas">Políticas e regras</button>
+    <span id="authArea"></span>
+  </nav>
+</header>
+
+<main>
+  <section class="view on" id="view-inicio">
+    <div class="hero">
+      <div class="moon">🌙</div>
+      <h2>O que as cartas têm a dizer para você?</h2>
+      <p>Sua primeira pergunta é <strong>grátis</strong> — uma carta, na hora. Depois, leituras a partir de R$ 2,50, com Pix, crédito e débito.</p>
+      <button class="btn primary" onclick="showView('leitura')">✨ Fazer minha pergunta grátis</button>
+      <button class="btn" onclick="showView('politicas')">Como funciona</button>
+    </div>
+    <div class="notice">🔮 O tarot é uma ferramenta simbólica de autoconhecimento e entretenimento. <strong>Não é uma ciência</strong> e não substitui orientação profissional, médica, jurídica ou financeira.</div>
+    <h3>Leituras</h3>
+    <div class="card-grid" id="services"></div>
+    <div class="notice">💛 <strong>Indique e ganhe:</strong> convide 3 amigos para criar conta e fazer a primeira leitura grátis e ganhe mais uma leitura grátis — 1 vez a cada 15 dias. Veja seu código em <a href="#" onclick="showView('minhas');return false">Minhas tiragens</a>.</div>
+  </section>
+
+  <section class="view" id="view-leitura">
+    <h2>Fazer uma pergunta</h2>
+    <p class="small">É preciso criar conta e entrar para fazer qualquer leitura. Sua primeira pergunta é grátis (1 carta). Depois: R$ 2,50 por mais 1 pergunta, R$ 4,99 pelo pacote de 3 perguntas, R$ 15,00 pela Cruz Celta (10 cartas).</p>
+    <div id="authNeeded" class="notice" style="display:none">🔐 Para fazer uma leitura, <a href="#" onclick="openAuth();return false">entre ou crie sua conta</a>.</div>
+    <form id="orderForm" onsubmit="submitOrder(event)">
+      <label>Serviço</label><select id="serviceId" name="serviceId"></select>
+      <label>Tema da pergunta</label>
+      <select id="theme" name="theme"><option>Amor</option><option>Carreira</option><option>Dinheiro</option><option>Saúde</option><option>Família</option><option>Espiritualidade</option><option>Outros</option></select>
+      <label>Sua pergunta</label><textarea id="question" name="question" placeholder="Ex.: O que me espera no ano que vem?" required></textarea>
+      <label>WhatsApp (opcional — para receber a leitura)</label><input id="whatsapp" name="whatsapp" placeholder="(11) 99999-9999" inputmode="tel">
+      <label><input type="checkbox" id="useReferralCredit" style="width:auto"> Usar meu crédito de indicação (leitura grátis)</label>
+      <div style="margin-top:14px"><button class="btn primary" type="submit">Enviar pergunta</button></div>
+      <p class="small">Conteúdo adulto não é permitido. A pergunta é verificada antes de qualquer cobrança.</p>
+    </form>
+    <div id="orderMsg"></div>
+    <div id="readingOut"></div>
+    <div id="ctaBox"></div>
+  </section>
+
+  <section class="view" id="view-minhas">
+    <h2>Minhas tiragens</h2>
+    <div id="myOrders"></div>
+    <h3 style="margin-top:20px">💛 Indique 3 amigos, ganhe 1 leitura grátis</h3>
+    <p class="small">Seu amigo cria conta com o seu código e faz a primeira leitura grátis. A cada 3 amigos qualificados, você ganha 1 crédito — 1 vez a cada 15 dias; créditos extras ficam guardados e liberam após 15 dias.</p>
+    <div id="referralBox"></div>
+  </section>
+
+  <section class="view" id="view-painel">
+    <h2>Painel do dono</h2>
+    <p class="small">Visível apenas para o e-mail configurado como OWNER_EMAIL no servidor.</p>
+    <div id="adminBox"></div>
+  </section>
+
+  <section class="view" id="view-politicas">
+    <h2>Políticas e regras</h2>
+    <div class="reading">O QUE SÃO AS TIRAGENS
+As leituras usam o baralho completo de 78 cartas do tarot Rider-Waite (22 Arcanos Maiores e 56 Arcanos Menores), com sorteio aleatório das cartas e interpretação simbólica de cada carta, na posição em que sai (normal ou invertida).
+
+O TAROT NÃO É UMA CIÊNCIA
+O tarot é uma ferramenta de autoconhecimento, reflexão e entretenimento. As leituras não são previsões garantidas, não substituem orientação médica, psicológica, jurídica ou financeira, e não devem ser a única base para decisões importantes.
+
+CONTEÚDO ADULTO — NÃO PERMITIDO
+Perguntas com conteúdo sexual explícito, erótico ou pornográfico não são aceitas. Elas são bloqueadas antes de qualquer cobrança e o pedido não é processado.
+
+REEMBOLSO
+- Leitura grátis: não há cobrança, não há reembolso.
+- Leitura paga entregue (cartas reveladas e texto gerado): não há reembolso, porque o serviço digital foi prestado e consumido na hora.
+- Pagamento confirmado mas leitura não entregue por falha técnica: reembolso integral, mediante contato com o e-mail de suporte informado no site, em até 7 dias.
+- Cobrança duplicada por erro do sistema: reembolso integral do valor duplicado.
+- O desconto de 15% da primeira compra vale apenas para o primeiro pedido pago e não é cumulativo.
+- Para pedir reembolso, informe o código do pedido (LEI-XXXXXX), o e-mail da conta e o comprovante de pagamento.
+
+INDICAÇÃO
+1 crédito de leitura grátis a cada 3 amigos qualificados (conta criada com seu código + primeira leitura grátis feita), limitado a 1 vez a cada 15 dias. Créditos extras ficam guardados e liberam após 15 dias.
+
+PRIVACIDADE
+Seus dados (nome, e-mail, WhatsApp e perguntas) são usados apenas para entregar suas leituras e gerenciar sua conta. Não vendemos seus dados.</div>
+  </section>
+</main>
+
+<nav class="bottomnav" id="bottomnav">
+  <button data-view="inicio" class="active">🏠 Início</button>
+  <button data-view="leitura">🔮 Pergunta</button>
+  <button data-view="minhas">📜 Tiragens</button>
+  <button data-view="politicas">📋 Políticas</button>
+</nav>
+
+<div id="authModal" style="display:none;position:fixed;inset:0;background:#000c;z-index:50;padding:20px;overflow:auto">
+  <form style="max-width:420px;margin:40px auto;background:#2a1445" onsubmit="doAuth(event)">
+    <h2 id="authTitle">Entrar</h2>
+    <div id="authMsg"></div>
+    <div id="nameField" style="display:none"><label>Nome</label><input id="authName"></div>
+    <label>E-mail</label><input id="authEmail" type="email" required>
+    <label>Senha</label><input id="authPass" type="password" required minlength="6">
+    <div id="refField" style="display:none"><label>Código de indicação (opcional)</label><input id="authRef" placeholder="LUA-XXXXXX"></div>
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn primary" type="submit" id="authSubmit">Entrar</button>
+      <button class="btn" type="button" onclick="closeAuth()">Fechar</button>
+    </div>
+    <p class="small" style="margin-top:12px">
+      <a href="#" onclick="toggleAuthMode();return false" id="authToggle">Não tenho conta — criar conta</a> ·
+      <a href="#" onclick="showForgot();return false">Esqueci minha senha</a>
+    </p>
+    <div id="forgotBox" style="display:none;margin-top:12px">
+      <label>E-mail da conta</label><input id="forgotEmail" type="email">
+      <button class="btn" type="button" onclick="doForgot()">Enviar código de 6 dígitos</button>
+      <div id="forgotMsg" class="small"></div>
+      <label>Código</label><input id="resetCode" inputmode="numeric">
+      <label>Nova senha</label><input id="resetPass" type="password" minlength="6">
+      <button class="btn" type="button" onclick="doReset()">Trocar senha</button>
+      <div id="resetMsg" class="small"></div>
+    </div>
+  </form>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
