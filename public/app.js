@@ -11,6 +11,9 @@ function showView(v) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
   if (v === 'minhas') loadMine();
   if (v === 'painel') loadAdmin();
+  if (v === 'guia') loadGuia();
+  if (v === 'carta-dia') loadDaily();
+  if (v === 'clube') loadPlan();
 }
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
 
@@ -24,8 +27,13 @@ async function loadConfig() {
   CONFIG = await api('/api/config');
   $('#services').innerHTML = CONFIG.services.map(s => `
     <div class="service"><h3>${s.name}</h3><div class="price">${s.priceCents ? fmt(s.priceCents) : 'Grátis'}</div>
-    <p>${s.cards} carta${s.cards > 1 ? 's' : ''} · ${s.credits ? s.credits + ' crédito(s) de pergunta' : ''}</p>
-    <button class="btn" onclick="pickService('${s.id}')">Escolher</button></div>`).join('');
+    <p><strong>${s.tagline || ''}</strong></p>
+    <p>${s.cards} carta${s.cards > 1 ? 's' : ''}${s.positions?.length > 1 ? ' · ' + s.positions.join(' · ') : ''}</p>
+    <p class="small">💡 Por que esse preço? ${s.priceNote || ''}</p>
+    ${s.purchasable === false && s.priceCents > 0
+      ? '<button class="btn" disabled>Em breve</button>'
+      : `<button class="btn" onclick="pickService('${s.id}')">Escolher</button>`}</div>`).join('');
+  renderClubeHome();
   $('#serviceId').innerHTML = CONFIG.services.map(s => `<option value="${s.id}">${s.name} — ${s.priceCents ? fmt(s.priceCents) : 'Grátis'}</option>`).join('');
 }
 function pickService(id) { $('#serviceId').value = id; showView('leitura'); }
@@ -74,13 +82,18 @@ function cardHtml(c) {
 }
 function readingText(o) {
   if (!o.reading) return '';
-  const parts = [o.reading.intro, '', ...o.reading.interpretations.map(i => `${i.position}. ${i.card}${i.inverted ? ' (invertida)' : ''} — ${i.keywords}\n${i.text}`), '', 'Síntese: ' + o.reading.synthesis, '', 'Conselho: ' + o.reading.advice];
+  const parts = [o.reading.intro, '', ...o.reading.interpretations.map(i => `${i.position}${i.positionLabel ? ' · ' + i.positionLabel : ''}. ${i.card}${i.inverted ? ' (invertida)' : ''} — ${i.keywords}\n${i.text}`), '', 'Síntese: ' + o.reading.synthesis, '', 'Conselho: ' + o.reading.advice];
   return parts.join('\n');
 }
 function renderOrder(o, mount) {
   LAST_ORDER = o;
   const el = mount || $('#readingOut');
-  if (!o.reading) { el.innerHTML = `<div class="notice">Pedido ${o.code} — aguardando pagamento.</div>`; return; }
+  if (!o.reading) {
+    el.innerHTML = o.serviceId === 'clube' && o.status === 'paid'
+      ? `<div class="notice">🌙 <strong>Clube da Lua ativado!</strong> Sua cota de ${CONFIG.plan?.monthlyQuota || 8} leituras deste mês já está disponível — é só fazer uma pergunta marcando “Usar minha cota do Clube da Lua”.</div>`
+      : `<div class="notice">Pedido ${o.code} — aguardando pagamento.</div>`;
+    return;
+  }
   el.innerHTML = `<h3>Sua leitura — ${o.code}</h3><div class="cards-row">${o.cards.map(cardHtml).join('')}</div>
   <div class="reading">${readingText(o).replace(/\n/g, '<br>')}</div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -105,7 +118,7 @@ async function submitOrder(e) {
   const msg = $('#orderMsg'); msg.innerHTML = '';
   try {
     if (!ME) { openAuth(); throw new Error('Entre ou crie sua conta para fazer a leitura.'); }
-    const body = { serviceId: $('#serviceId').value, question: $('#question').value, theme: $('#theme').value, whatsapp: $('#whatsapp').value, useReferralCredit: $('#useReferralCredit').checked };
+    const body = { serviceId: $('#serviceId').value, question: $('#question').value, theme: $('#theme').value, whatsapp: $('#whatsapp').value, useReferralCredit: $('#useReferralCredit').checked, usePlanCredit: $('#usePlanCredit').checked };
     const { order } = await api('/api/orders', { method: 'POST', body: JSON.stringify(body) });
     if (order.needsPayment) {
       msg.innerHTML = `<div class="notice">Pedido ${order.code} criado — ${fmt(order.priceCents)}${order.discountPercent ? ` (desconto de ${order.discountPercent}% aplicado)` : ''}. Abrindo o pagamento seguro do Stripe…</div>`;
@@ -190,5 +203,70 @@ async function viewOrder(code) { const { order } = await api(`/api/orders/${code
 async function loadAdmin() {
   try { const d = await api('/api/admin/orders'); $('#adminBox').innerHTML = `<p>Pedidos: <strong>${d.totalOrders}</strong> · Pagos: <strong>${d.paidOrders}</strong> · Receita: <strong>${fmt(d.revenueCents)}</strong></p><table><tr><th>Código</th><th>Serviço</th><th>Valor</th><th>Status</th><th>Data</th></tr>${d.orders.map(o => `<tr><td>${o.code}</td><td>${o.serviceId}</td><td>${fmt(o.priceCents || 0)}</td><td>${o.status}</td><td>${new Date(o.createdAt).toLocaleDateString('pt-BR')}</td></tr>`).join('')}</table>`; }
   catch (e) { $('#adminBox').innerHTML = `<div class="error">${e.message}</div>`; }
+}
+// ---------- Guia de cartas ----------
+let DECK_CACHE = null;
+async function loadGuia() {
+  if (!DECK_CACHE) { try { DECK_CACHE = (await api('/api/deck')).cards; } catch (e) { $('#guiaOut').innerHTML = `<div class="error">${e.message}</div>`; return; } }
+  renderGuia();
+}
+function renderGuia() {
+  if (!DECK_CACHE) return;
+  const q = ($('#guiaSearch')?.value || '').toLowerCase();
+  const f = $('#guiaFilter')?.value || '';
+  const list = DECK_CACHE.filter(c => {
+    const matchF = !f || (f === 'maior' ? c.arcana === 'maior' : c.suit === f);
+    const matchQ = !q || `${c.name} ${c.keywords} ${c.upright} ${c.reversed}`.toLowerCase().includes(q);
+    return matchF && matchQ;
+  });
+  $('#guiaOut').innerHTML = `<p class="small">${list.length} carta${list.length === 1 ? '' : 's'}</p><div class="card-grid">` + list.map(c => `
+    <div class="service"><div class="tarot-card"><div class="arc">${c.arcana === 'maior' ? 'ARCANO MAIOR' : (c.suit || '').toUpperCase()}</div>
+    <div class="art">${c.symbol}</div><div class="name">${c.name}</div><div class="kw">${c.keywords}</div></div>
+    <p class="small"><strong>Normal:</strong> ${c.upright}</p><p class="small"><strong>Invertida:</strong> ${c.reversed}</p></div>`).join('') + '</div>';
+}
+// ---------- Carta do dia ----------
+async function loadDaily() {
+  if (!ME) { $('#dailyOut').innerHTML = '<div class="notice">🔐 Entre ou crie sua conta para ver sua carta do dia.</div>'; return; }
+  try {
+    const d = await api('/api/card-of-day');
+    $('#dailyOut').innerHTML = `<div class="notice">☀️ Sua carta de hoje (${new Date(d.date + 'T12:00:00').toLocaleDateString('pt-BR')})</div>
+    <div class="cards-row">${cardHtml(d.card)}</div>
+    <div class="reading">${d.card.meaning}</div>`;
+  } catch (e) { $('#dailyOut').innerHTML = `<div class="error">${e.message}</div>`; }
+}
+// ---------- Clube da Lua ----------
+function planHtml(info) {
+  const p = CONFIG.plan || { priceCents: 1490, monthlyQuota: 8, periodDays: 30, priceNote: '' };
+  if (!ME) return `<div class="service"><h3>🌙 Clube da Lua — ${fmt(p.priceCents)}/mês</h3><p>8 leituras “Mais uma Pergunta” por mês, sem pagar por leitura.</p><p class="small">💡 ${p.priceNote}</p><button class="btn primary" onclick="openAuth()">Entrar / Criar conta para assinar</button></div>`;
+  if (info?.active) return `<div class="service"><h3>🌙 Seu Clube da Lua está ativo</h3>
+    <p>Cota deste mês: <strong>${info.remaining} de ${info.quota} leituras restantes</strong> (${info.usedThisMonth} usada${info.usedThisMonth === 1 ? '' : 's'}).</p>
+    <p class="small">Ativo até ${new Date(info.activeUntil).toLocaleDateString('pt-BR')}. A cota não acumula para o mês seguinte e não há renovação automática — quando vencer, é só assinar de novo.</p>
+    <button class="btn primary" onclick="showView('leitura');document.getElementById('serviceId').value='single';document.getElementById('usePlanCredit').checked=true">Usar minha cota agora</button></div>`;
+  return `<div class="service"><h3>🌙 Clube da Lua — ${fmt(p.priceCents)}/mês</h3>
+    <p>${p.monthlyQuota} leituras “Mais uma Pergunta” por mês por ${fmt(p.priceCents)} — sem renovação automática, cada mês é um pagamento novo e a assinatura só ativa após a confirmação no Stripe.</p>
+    <p class="small">💡 ${p.priceNote}</p>
+    <div id="planMsg"></div>
+    <button class="btn primary" onclick="subscribePlan()">Assinar o Clube da Lua · ${fmt(p.priceCents)}/mês</button></div>`;
+}
+function renderClubeHome() {
+  const el = $('#clubeHome'); if (!el || !CONFIG.plan) return;
+  const p = CONFIG.plan;
+  el.innerHTML = `<div class="service"><h3>🌙 Clube da Lua — ${fmt(p.priceCents)}/mês</h3><p>${p.monthlyQuota} leituras por mês, sem pagar por leitura. ${p.priceNote}</p><button class="btn" onclick="showView('clube')">Conhecer o Clube</button></div>`;
+}
+async function loadPlan() {
+  if (!ME) { $('#clubeOut').innerHTML = planHtml(null); return; }
+  try { $('#clubeOut').innerHTML = planHtml(await api('/api/plan')); }
+  catch (e) { $('#clubeOut').innerHTML = `<div class="error">${e.message}</div>`; }
+}
+async function subscribePlan() {
+  const msg = $('#planMsg');
+  try {
+    const { order } = await api('/api/orders', { method: 'POST', body: JSON.stringify({ serviceId: 'clube', question: 'Assinatura Clube da Lua' }) });
+    if (order.needsPayment) {
+      if (msg) msg.innerHTML = `<div class="notice">Pedido ${order.code} criado — abrindo o pagamento seguro do Stripe…</div>`;
+      const c = await api(`/api/orders/${order.id}/checkout`, { method: 'POST', body: '{}' });
+      if (c.checkoutUrl) { location.href = c.checkoutUrl; return; }
+    }
+  } catch (e) { if (msg) msg.innerHTML = `<div class="error">${e.message}</div>`; }
 }
 loadConfig(); loadMe().then(checkPaidReturn);

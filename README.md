@@ -9,10 +9,19 @@ leituras pagas via **Stripe Checkout** (Pix, crédito e débito).
 - **Cadastro obrigatório** para qualquer leitura (sem tiragem avulsa).
   Login com e-mail/senha, “Esqueci minha senha” com código de 6 dígitos
   por e-mail (válido 30 min; envio configurável — veja `.env.example`).
-- **Preços (BRL):** 1ª pergunta grátis (1 carta, 1 por conta) ·
-  R$ 2,50 por mais 1 pergunta (3 cartas) ·
-  R$ 4,99 pelo pacote de 3 perguntas (3 créditos, cada um = 1 leitura
-  de 3 cartas) · R$ 15,00 pela Cruz Celta (10 cartas).
+- **Preços (BRL) — escada por carta:** 1ª pergunta grátis (1 carta,
+  1 por conta) · R$ 2,50 por 1 carta · R$ 4,99 por 3 cartas
+  (R$ 1,66/carta) · R$ 7,90 pela Tiragem do Caminho, 5 cartas
+  (R$ 1,58/carta) · R$ 15,00 pela Cruz Celta completa, 10 cartas
+  (R$ 1,50/carta). Cada cartão mostra a conta do seu preço.
+- **Guia de cartas:** as 78 cartas com busca, filtro por naipe/Arcano
+  Maior e significados normal e invertido (`GET /api/deck`).
+- **Carta do dia:** 1 carta grátis por dia por conta, determinística
+  (mesma carta o dia inteiro, fuso America/Fortaleza), guardada no
+  servidor (`GET /api/card-of-day`).
+- **Clube da Lua:** R$ 14,90 por 30 dias, com cota de 8 leituras
+  “Mais uma Pergunta” por mês corrido (não acumula, sem renovação
+  automática; ativa só após confirmação do Stripe).
 - **Baralho completo de 78 cartas** (Rider-Waite, sorteio aleatório),
   cartas aesthetic: moldura dourada dupla, selo “Invertida” (arte girada),
   animação de revelação 3D, brilho dourado.

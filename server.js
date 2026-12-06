@@ -17,12 +17,22 @@ const DB_PATH = path.join(__dirname, 'data', 'db.json');
 const DECK = buildDeck();
 if (DECK.length !== 78) throw new Error('Baralho incompleto: ' + DECK.length);
 
+// Serviços — matriz aprovada (versão do Muse, com o "toque"):
+// escada por carta: R$ 2,50/1 · R$ 4,99/3 (R$ 1,66) · R$ 7,90/5 (R$ 1,58) · R$ 15,00/10 (R$ 1,50).
+// kind 'paid' = leitura entregue após confirmação do Stripe. kind 'plan' = Clube da Lua.
 const SERVICES = {
-  free:   { id: 'free',   name: 'Primeira Pergunta Grátis', priceCents: 0,    cards: 1,  kind: 'free' },
-  single: { id: 'single', name: 'Mais uma Pergunta',        priceCents: 250,  cards: 3,  kind: 'credit', credits: 1 },
-  pack3:  { id: 'pack3',  name: 'Pacote de 3 Perguntas',    priceCents: 499,  cards: 3,  kind: 'credit', credits: 3 },
-  celtic: { id: 'celtic', name: 'Tiragem Completa — Cruz Celta', priceCents: 1500, cards: 10, kind: 'celtic' },
+  free:    { id: 'free',    name: 'Primeira Pergunta Grátis', tagline: 'Sua primeira pergunta, por conta da casa', priceNote: 'Grátis de verdade, sem cartão: é o convite da casa para você conhecer as cartas. Uma por conta.', priceCents: 0,    cards: 1,  kind: 'free', positions: ['A resposta'], purchasable: true },
+  single:  { id: 'single',  name: 'Mais uma Pergunta',        tagline: 'Uma carta, uma resposta clara', priceNote: 'Menos que um cafezinho (R$ 2,50): o preço de entrada para uma resposta direta, sem compromisso.', priceCents: 250,  cards: 1,  kind: 'paid', positions: ['A resposta'], purchasable: true },
+  pack3:   { id: 'pack3',   name: 'Pacote de 3 Perguntas',    tagline: 'Três cartas, três ângulos da sua questão', priceNote: 'A conta fecha: 3 cartas por R$ 4,99 sai a R$ 1,66 por carta — bem menos que os R$ 2,50 da carta avulsa.', priceCents: 499,  cards: 3,  kind: 'paid', positions: ['O que ficou para trás', 'O momento presente', 'O que vem a seguir'], purchasable: true },
+  caminho: { id: 'caminho', name: 'Tiragem do Caminho',       tagline: 'Cinco cartas, o mapa da sua questão', priceNote: '5 cartas por R$ 7,90 = R$ 1,58 por carta: fica entre o pacote de 3 (R$ 4,99) e a completa (R$ 15,00), e o preço por carta continua caindo conforme a tiragem aprofunda.', priceCents: 790, cards: 5, kind: 'paid', positions: ['A situação', 'O obstáculo', 'O que ficou para trás', 'Sua força', 'O conselho das cartas'], purchasable: false },
+  celtic:  { id: 'celtic',  name: 'Tiragem Completa — Cruz Celta', tagline: 'Dez cartas, a leitura mais profunda', priceNote: '10 cartas por R$ 15,00 = R$ 1,50 por carta, o menor preço por carta do site — é a leitura mais profunda e a mais econômica por carta.', priceCents: 1500, cards: 10, kind: 'paid', positions: ['A situação', 'O desafio', 'A base', 'O passado recente', 'O objetivo', 'O futuro próximo', 'Você', 'O ambiente', 'Esperanças e receios', 'O desfecho'], purchasable: true },
+  clube:   { id: 'clube',   name: 'Clube da Lua',             tagline: 'Para quem consulta as cartas toda semana', priceNote: 'A conta é simples: 8 leituras de uma pergunta, avulsas, custariam R$ 20,00 (8 × R$ 2,50). No Clube da Lua, as mesmas 8 leituras saem por R$ 14,90 no mês — você economiza R$ 5,10, cerca de 25%.', priceCents: 1490, cards: 0, kind: 'plan', positions: [], purchasable: true },
 };
+// Clube da Lua: cada mensalidade confirmada libera 30 dias e cota de 8 leituras
+// "Mais uma Pergunta" por mês corrido (fuso America/Fortaleza). Sem renovação
+// automática; a cota não acumula e não combina com crédito de indicação nem
+// com o desconto de primeira compra.
+const PLAN = { id: 'clube', name: 'Clube da Lua', priceCents: 1490, monthlyQuota: 8, periodDays: 30 };
 const REFERRAL_CYCLE_DAYS = 15;
 const REFERRAL_FRIENDS_PER_CREDIT = 3;
 const ADULT_WORDS = ['sexo explícito','pornô','porno','erótico','erotico','nudez','nu explícito','conteúdo adulto','conteudo adulto','sexo oral','sexo anal','masturbação','masturbacao','fetiche','escort','garota de programa','porn','xxx','erotic','nude explicit'];
@@ -85,10 +95,11 @@ function containsAdult(text) {
   const t = (text || '').toLowerCase();
   return ADULT_WORDS.some(w => t.includes(w));
 }
-function buildReading(user, question, theme, cards) {
+function buildReading(user, question, theme, cards, orderServiceId) {
   const names = cards.map(c => `${c.name}${c.inverted ? ' (invertida)' : ''}`).join(', ');
   const intro = `${user.name || 'Você'}, sua pergunta sobre ${theme || 'sua vida'} abre um caminho de reflexão. As cartas sorteadas foram: ${names}. Lembre-se: o tarot é uma ferramenta simbólica de autoconhecimento — não é uma ciência e não substitui orientação profissional, médica, jurídica ou financeira.`;
-  const interpretations = cards.map((c, i) => ({ position: i + 1, card: c.name, inverted: !!c.inverted, keywords: c.keywords, text: c.meaning }));
+  const positions = (SERVICES[orderServiceId]?.positions) || [];
+  const interpretations = cards.map((c, i) => ({ position: i + 1, positionLabel: positions[i] || '', card: c.name, inverted: !!c.inverted, keywords: c.keywords, text: c.meaning }));
   const synthesis = `Em síntese, a leitura aponta para um movimento de ${cards[0].keywords}. O conjunto das cartas convida você a olhar para dentro antes de decidir, confiando na sua intuição e no tempo das coisas.`;
   const advice = 'Conselho: respire, anote o que ressoou em você e dê um pequeno passo concreto nesta semana — mesmo que seja só uma conversa, uma organização ou um cuidado com você.';
   return { intro, interpretations, synthesis, advice };
@@ -97,7 +108,7 @@ function deliverOrder(order) {
   const user = db.users.find(u => u.id === order.userId);
   const cards = drawCards(DECK, SERVICES[order.serviceId].cards);
   order.cards = cards;
-  order.reading = buildReading(user || { name: order.name }, order.question, order.theme, cards);
+  order.reading = buildReading(user || { name: order.name }, order.question, order.theme, cards, order.serviceId);
   order.status = 'paid'; order.deliveredAt = new Date().toISOString();
 }
 
@@ -139,6 +150,34 @@ function onFriendQualified(friend) {
   saveDb();
 }
 
+// ---------- Clube da Lua (plano mensal) ----------
+function fortalezaDate(d = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+}
+function currentMonthKey() { return fortalezaDate().slice(0, 7); }
+function planInfo(user) {
+  if (!user) return { active: false, remaining: 0, quota: PLAN.monthlyQuota, priceCents: PLAN.priceCents, periodDays: PLAN.periodDays, activeUntil: null, monthKey: currentMonthKey(), usedThisMonth: 0 };
+  const month = currentMonthKey();
+  if (user.planMonth !== month) { user.planMonth = month; user.planUsed = 0; }
+  const active = !!user.planActiveUntil && new Date(user.planActiveUntil) > new Date();
+  const used = user.planUsed || 0;
+  return { active, remaining: active ? Math.max(0, PLAN.monthlyQuota - used) : 0, quota: PLAN.monthlyQuota, priceCents: PLAN.priceCents, periodDays: PLAN.periodDays, activeUntil: user.planActiveUntil || null, monthKey: month, usedThisMonth: used };
+}
+function activatePlan(user) {
+  user.planActiveUntil = new Date(Date.now() + PLAN.periodDays * 86400000).toISOString();
+  user.planMonth = currentMonthKey(); user.planUsed = 0;
+}
+function applyPaidOrder(order, user) {
+  const svc = SERVICES[order.serviceId];
+  if (svc.kind === 'plan') {
+    if (user) activatePlan(user);
+    order.status = 'paid'; order.deliveredAt = new Date().toISOString();
+    return;
+  }
+  if (user?.firstPurchaseDiscount?.state === 'offered' && order.discountPercent) user.firstPurchaseDiscount.state = 'used';
+  deliverOrder(order);
+}
+
 // ---------- Stripe ----------
 async function stripeApi(pathname, method, params) {
   if (!STRIPE_SECRET_KEY) throw new Error('Stripe não configurado: defina STRIPE_SECRET_KEY.');
@@ -151,7 +190,7 @@ async function stripeApi(pathname, method, params) {
 function discountedPrice(order, user) {
   const svc = SERVICES[order.serviceId];
   let price = svc.priceCents, discountPercent = 0;
-  if (user.firstPurchaseDiscount?.state === 'offered') { discountPercent = 15; price = Math.round(price * 0.85); }
+  if (svc.kind !== 'plan' && user.firstPurchaseDiscount?.state === 'offered') { discountPercent = 15; price = Math.round(price * 0.85); }
   return { price, discountPercent };
 }
 
@@ -162,12 +201,26 @@ function sendJson(res, code, obj, extraHeaders = {}) {
 }
 function readBody(req) { return new Promise((resolve, reject) => { let d = ''; req.on('data', c => d += c); req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch { reject(new Error('JSON inválido')); } }); req.on('error', reject); }); }
 function readRaw(req) { return new Promise((resolve, reject) => { const chunks = []; req.on('data', c => chunks.push(c)); req.on('end', () => resolve(Buffer.concat(chunks))); req.on('error', reject); }); }
-function publicUser(u) { return u ? { id: u.id, name: u.name, email: u.email, referralCode: u.referralCode, questionCredits: u.questionCredits || 0, referralCredits: u.referralCredits || 0, freeReadingDone: !!u.freeReadingDone, firstPurchaseDiscount: u.firstPurchaseDiscount || null, whatsapp: u.whatsapp || '' } : null; }
+function publicUser(u) { return u ? { id: u.id, name: u.name, email: u.email, referralCode: u.referralCode, questionCredits: u.questionCredits || 0, referralCredits: u.referralCredits || 0, freeReadingDone: !!u.freeReadingDone, firstPurchaseDiscount: u.firstPurchaseDiscount || null, whatsapp: u.whatsapp || '', plan: planInfo(u) } : null; }
 function requireAuth(req, res) { const u = getSession(req); if (!u) { sendJson(res, 401, { error: 'É preciso criar conta e entrar para fazer uma leitura.' }); return null; } return u; }
 
 // ---------- rotas ----------
 const routes = {
-  'GET /api/config': async (req, res) => sendJson(res, 200, { publicSiteUrl: PUBLIC_SITE_URL, stripePublishableKey: STRIPE_PUBLISHABLE_KEY, stripeConfigured: !!STRIPE_SECRET_KEY, services: Object.values(SERVICES).map(s => ({ id: s.id, name: s.name, priceCents: s.priceCents, cards: s.cards, credits: s.credits || 0 })) }),
+  'GET /api/config': async (req, res) => sendJson(res, 200, { publicSiteUrl: PUBLIC_SITE_URL, stripePublishableKey: STRIPE_PUBLISHABLE_KEY, stripeConfigured: !!STRIPE_SECRET_KEY, services: Object.values(SERVICES).filter(s => s.kind !== 'plan').map(s => ({ id: s.id, name: s.name, tagline: s.tagline, priceNote: s.priceNote, priceCents: s.priceCents, cards: s.cards, kind: s.kind, positions: s.positions, purchasable: s.purchasable })), plan: { id: PLAN.id, name: PLAN.name, priceCents: PLAN.priceCents, monthlyQuota: PLAN.monthlyQuota, periodDays: PLAN.periodDays, priceNote: SERVICES.clube.priceNote } }),
+  'GET /api/deck': async (req, res) => sendJson(res, 200, { cards: DECK.map(c => ({ id: c.id, arcana: c.arcana, name: c.name, roman: c.roman, suit: c.suit, symbol: c.symbol, keywords: c.keywords, upright: c.upright, reversed: c.reversed })) }),
+  'GET /api/card-of-day': async (req, res) => {
+    const u = requireAuth(req, res); if (!u) return;
+    const today = fortalezaDate();
+    if (!u.dailyCard || u.dailyCard.date !== today) {
+      const h = crypto.createHash('sha256').update(u.id + ':' + today).digest();
+      const idx = h.readUInt32BE(0) % DECK.length;
+      u.dailyCard = { date: today, cardIndex: idx, inverted: (h[4] % 100) < 30 };
+      saveDb();
+    }
+    const c = DECK[u.dailyCard.cardIndex];
+    sendJson(res, 200, { date: today, card: { ...c, inverted: u.dailyCard.inverted, meaning: u.dailyCard.inverted ? c.reversed : c.upright } });
+  },
+  'GET /api/plan': async (req, res) => { const u = requireAuth(req, res); if (!u) return; const info = planInfo(u); saveDb(); sendJson(res, 200, info); },
   'GET /api/me': async (req, res) => { const u = getSession(req); sendJson(res, 200, { user: publicUser(u), referral: u ? referralInfo(u) : null }); },
   'GET /api/my-orders': async (req, res) => { const u = requireAuth(req, res); if (!u) return; sendJson(res, 200, { orders: db.orders.filter(o => o.userId === u.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }); },
   'GET /api/referral': async (req, res) => { const u = requireAuth(req, res); if (!u) return; sendJson(res, 200, referralInfo(u)); },
@@ -177,7 +230,7 @@ const routes = {
     const { name, email, password, referralCode, whatsapp } = body;
     if (!name || !email || !password || password.length < 6) return sendJson(res, 400, { error: 'Informe nome, e-mail válido e senha com ao menos 6 caracteres.' });
     if (db.users.some(u => u.email.toLowerCase() === String(email).toLowerCase())) return sendJson(res, 400, { error: 'Já existe uma conta com esse e-mail. Use "Esqueci minha senha" se for sua.' });
-    const user = { id: uid('usr'), name: String(name).trim(), email: String(email).toLowerCase().trim(), passwordHash: hashPassword(password), whatsapp: String(whatsapp || '').replace(/\D/g, ''), referralCode: newReferralCode(), referredBy: (referralCode || '').toUpperCase().trim() || null, freeReadingDone: false, questionCredits: 0, referralCredits: 0, bankedCredits: 0, cycleQualified: 0, nextBonusAt: null, firstPurchaseDiscount: null, createdAt: new Date().toISOString() };
+    const user = { id: uid('usr'), name: String(name).trim(), email: String(email).toLowerCase().trim(), passwordHash: hashPassword(password), whatsapp: String(whatsapp || '').replace(/\D/g, ''), referralCode: newReferralCode(), referredBy: (referralCode || '').toUpperCase().trim() || null, freeReadingDone: false, questionCredits: 0, referralCredits: 0, bankedCredits: 0, cycleQualified: 0, nextBonusAt: null, firstPurchaseDiscount: null, planActiveUntil: null, planMonth: currentMonthKey(), planUsed: 0, dailyCard: null, createdAt: new Date().toISOString() };
     if (user.referredBy && !db.users.some(u => u.referralCode === user.referredBy)) user.referredBy = null;
     db.users.push(user); saveDb();
     const token = createSession(user.id);
@@ -216,9 +269,17 @@ const routes = {
 
   'POST /api/orders': async (req, res, body) => {
     const u = requireAuth(req, res); if (!u) return;
-    const { serviceId, question, theme, whatsapp, useReferralCredit } = body;
+    const { serviceId, question, theme, whatsapp, useReferralCredit, usePlanCredit } = body;
     const svc = SERVICES[serviceId];
     if (!svc) return sendJson(res, 400, { error: 'Serviço inválido.' });
+    if (svc.kind === 'plan') {
+      const info = planInfo(u);
+      if (info.active) return sendJson(res, 400, { error: 'Seu Clube da Lua já está ativo — aproveite sua cota de leituras deste mês.' });
+      const order = { id: uid('ord'), code: uid('LEI'), userId: u.id, name: u.name, email: u.email, serviceId, question: 'Assinatura Clube da Lua', theme: theme || 'Outros', whatsapp: u.whatsapp || '', priceCents: PLAN.priceCents, discountPercent: 0, listPriceCents: PLAN.priceCents, paymentMethod: 'stripe', status: 'pending', createdAt: new Date().toISOString() };
+      db.orders.push(order); saveDb();
+      return sendJson(res, 201, { order: { ...order, needsPayment: true } });
+    }
+    if (!svc.purchasable && svc.priceCents > 0) return sendJson(res, 400, { error: 'Esta leitura ainda está em breve.' });
     if (!question || String(question).trim().length < 3) return sendJson(res, 400, { error: 'Escreva sua pergunta.' });
     if (containsAdult(question) || containsAdult(theme)) return sendJson(res, 400, { error: 'Conteúdo adulto não é permitido neste site. Reformule sua pergunta.' });
     if (whatsapp) u.whatsapp = String(whatsapp).replace(/\D/g, '');
@@ -230,12 +291,23 @@ const routes = {
       if (u.referredBy) onFriendQualified(u);
       return sendJson(res, 201, { order });
     }
-    // Crédito (indicação ou pacote comprado): leitura na hora, sem pagamento.
-    const useCredit = !!useReferralCredit || svc.kind === 'credit' && (u.questionCredits || 0) > 0;
-    if (svc.kind === 'credit' && useCredit) {
-      if (useReferralCredit) { releaseBankedCredits(u); if ((u.referralCredits || 0) < 1) return sendJson(res, 400, { error: 'Você não tem crédito de indicação disponível.' }); u.referralCredits -= 1; }
-      else u.questionCredits -= 1;
-      const order = { id: uid('ord'), code: uid('LEI'), userId: u.id, name: u.name, email: u.email, serviceId, question: String(question).trim(), theme: theme || 'Outros', whatsapp: u.whatsapp || '', priceCents: 0, discountPercent: 0, paymentMethod: useReferralCredit ? 'indicacao' : 'credito', status: 'pending', createdAt: new Date().toISOString() };
+    // Grátis por crédito de indicação ou cota do Clube: só vale para "Mais uma Pergunta" (1 carta),
+    // um por vez, sem combinar com o desconto de primeira compra.
+    if (useReferralCredit && usePlanCredit) return sendJson(res, 400, { error: 'Escolha uma forma de leitura grátis por vez: crédito de indicação ou cota do Clube da Lua.' });
+    if ((useReferralCredit || usePlanCredit) && svc.id !== 'single') return sendJson(res, 400, { error: usePlanCredit ? 'A cota do Clube da Lua vale para a leitura de uma pergunta (“Mais uma Pergunta”).' : 'O crédito de indicação vale para a leitura de uma pergunta (a de R$ 2,50).' });
+    if (usePlanCredit || useReferralCredit) {
+      let paymentMethod;
+      if (usePlanCredit) {
+        const info = planInfo(u);
+        if (!info.active) return sendJson(res, 400, { error: 'Seu Clube da Lua não está ativo. Assine o plano para usar a cota mensal de leituras.' });
+        if (info.remaining < 1) return sendJson(res, 400, { error: 'Sua cota do Clube da Lua deste mês acabou. Ela renova no mês que vem — ou faça esta leitura pagando o valor normal.' });
+        u.planUsed = (u.planUsed || 0) + 1; paymentMethod = 'clube';
+      } else {
+        releaseBankedCredits(u);
+        if ((u.referralCredits || 0) < 1) return sendJson(res, 400, { error: 'Você não tem crédito de indicação disponível.' });
+        u.referralCredits -= 1; paymentMethod = 'indicacao';
+      }
+      const order = { id: uid('ord'), code: uid('LEI'), userId: u.id, name: u.name, email: u.email, serviceId, question: String(question).trim(), theme: theme || 'Outros', whatsapp: u.whatsapp || '', priceCents: 0, discountPercent: 0, paymentMethod, status: 'pending', createdAt: new Date().toISOString() };
       db.orders.push(order); deliverOrder(order); saveDb(); return sendJson(res, 201, { order });
     }
     // Pago via Stripe Checkout.
@@ -276,12 +348,7 @@ const routes = {
     try {
       const s = await stripeApi(`/v1/checkout/sessions/${order.checkoutSessionId}`, 'GET');
       if (s.payment_status === 'paid') {
-        if (u.firstPurchaseDiscount?.state === 'offered' && order.discountPercent) u.firstPurchaseDiscount.state = 'used';
-        if (SERVICES[order.serviceId].kind === 'credit') u.questionCredits = (u.questionCredits || 0) + SERVICES[order.serviceId].credits;
-        if (SERVICES[order.serviceId].kind === 'celtic') { deliverOrder(order); }
-        else if (SERVICES[order.serviceId].kind === 'credit') { // crédito comprado: entrega a leitura desta pergunta agora
-          deliverOrder(order); u.questionCredits -= 1;
-        }
+        applyPaidOrder(order, u);
         order.paymentMethod = 'stripe'; saveDb(); return sendJson(res, 200, { order, paid: true });
       }
       return sendJson(res, 200, { order, paid: false, paymentStatus: s.payment_status });
@@ -300,9 +367,7 @@ const routes = {
       const order = db.orders.find(o => o.id === s.metadata?.order_id || o.checkoutSessionId === s.id);
       if (order && order.status !== 'paid' && s.payment_status === 'paid') {
         const user = db.users.find(x => x.id === order.userId);
-        if (user?.firstPurchaseDiscount?.state === 'offered' && order.discountPercent) user.firstPurchaseDiscount.state = 'used';
-        if (SERVICES[order.serviceId].kind === 'credit') { user.questionCredits = (user.questionCredits || 0) + SERVICES[order.serviceId].credits; deliverOrder(order); user.questionCredits -= 1; }
-        else deliverOrder(order);
+        applyPaidOrder(order, user);
         order.paymentMethod = 'stripe'; saveDb();
       }
     }

@@ -14,6 +14,9 @@
     <button data-view="inicio" class="active">Início</button>
     <button data-view="leitura">Fazer pergunta</button>
     <button data-view="minhas">Minhas tiragens</button>
+    <button data-view="guia">Guia de cartas</button>
+    <button data-view="carta-dia">Carta do dia</button>
+    <button data-view="clube">Clube da Lua</button>
     <button data-view="painel">Painel</button>
     <button data-view="politicas">Políticas e regras</button>
     <span id="authArea"></span>
@@ -33,11 +36,40 @@
     <h3>Leituras</h3>
     <div class="card-grid" id="services"></div>
     <div class="notice">💛 <strong>Indique e ganhe:</strong> convide 3 amigos para criar conta e fazer a primeira leitura grátis e ganhe mais uma leitura grátis — 1 vez a cada 15 dias. Veja seu código em <a href="#" onclick="showView('minhas');return false">Minhas tiragens</a>.</div>
+    <div id="clubeHome"></div>
+    <div class="card-grid">
+      <div class="service"><h3>☀️ Carta do dia</h3><p>Uma carta grátis por dia, todo dia — para quem tem conta.</p><button class="btn" onclick="showView('carta-dia')">Ver minha carta de hoje</button></div>
+      <div class="service"><h3>📖 Guia de cartas</h3><p>As 78 cartas explicadas, com busca e significados normal e invertido.</p><button class="btn" onclick="showView('guia')">Estudar o baralho</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-guia">
+    <h2>Guia de cartas</h2>
+    <p class="small">As 78 cartas do baralho Rider-Waite — as mesmas usadas nas leituras. Busque por nome ou palavra-chave e filtre por naipe ou Arcano Maior.</p>
+    <label>Buscar</label><input id="guiaSearch" placeholder="Ex.: Lua, amor, recomeço…" oninput="renderGuia()">
+    <label>Filtrar</label>
+    <select id="guiaFilter" onchange="renderGuia()">
+      <option value="">Todas as cartas</option>
+      <option value="maior">Arcanos Maiores</option>
+      <option value="Copas">Copas ♥</option><option value="Espadas">Espadas ♠</option><option value="Ouros">Ouros ♦</option><option value="Paus">Paus ♣</option>
+    </select>
+    <div id="guiaOut" style="margin-top:14px"></div>
+  </section>
+
+  <section class="view" id="view-carta-dia">
+    <h2>Carta do dia</h2>
+    <p class="small">Uma carta grátis por dia por conta. Ela vale o dia inteiro — abrir de novo hoje mostra a mesma carta.</p>
+    <div id="dailyOut"></div>
+  </section>
+
+  <section class="view" id="view-clube">
+    <h2>Clube da Lua</h2>
+    <div id="clubeOut"></div>
   </section>
 
   <section class="view" id="view-leitura">
     <h2>Fazer uma pergunta</h2>
-    <p class="small">É preciso criar conta e entrar para fazer qualquer leitura. Sua primeira pergunta é grátis (1 carta). Depois: R$ 2,50 por mais 1 pergunta, R$ 4,99 pelo pacote de 3 perguntas, R$ 15,00 pela Cruz Celta (10 cartas).</p>
+    <p class="small">É preciso criar conta e entrar para fazer qualquer leitura. Sua primeira pergunta é grátis (1 carta). Depois, a escada por carta: R$ 2,50 por 1 carta · R$ 4,99 por 3 cartas (R$ 1,66/carta) · R$ 7,90 por 5 cartas na Tiragem do Caminho (R$ 1,58/carta) · R$ 15,00 pela Cruz Celta completa, 10 cartas (R$ 1,50/carta).</p>
     <div id="authNeeded" class="notice" style="display:none">🔐 Para fazer uma leitura, <a href="#" onclick="openAuth();return false">entre ou crie sua conta</a>.</div>
     <form id="orderForm" onsubmit="submitOrder(event)">
       <label>Serviço</label><select id="serviceId" name="serviceId"></select>
@@ -46,6 +78,7 @@
       <label>Sua pergunta</label><textarea id="question" name="question" placeholder="Ex.: O que me espera no ano que vem?" required></textarea>
       <label>WhatsApp (opcional — para receber a leitura)</label><input id="whatsapp" name="whatsapp" placeholder="(11) 99999-9999" inputmode="tel">
       <label><input type="checkbox" id="useReferralCredit" style="width:auto"> Usar meu crédito de indicação (leitura grátis)</label>
+      <label><input type="checkbox" id="usePlanCredit" style="width:auto"> Usar minha cota do Clube da Lua (leitura grátis)</label>
       <div style="margin-top:14px"><button class="btn primary" type="submit">Enviar pergunta</button></div>
       <p class="small">Conteúdo adulto não é permitido. A pergunta é verificada antes de qualquer cobrança.</p>
     </form>
@@ -87,6 +120,9 @@ REEMBOLSO
 - O desconto de 15% da primeira compra vale apenas para o primeiro pedido pago e não é cumulativo.
 - Para pedir reembolso, informe o código do pedido (LEI-XXXXXX), o e-mail da conta e o comprovante de pagamento.
 
+CLUBE DA LUA
+O Clube da Lua é o plano mensal do site: cada mensalidade confirmada libera 30 dias de assinatura e uma cota de 8 leituras “Mais uma Pergunta” por mês corrido, contada no servidor. A cota não acumula: o que não for usado no mês não passa para o mês seguinte. Não há renovação nem cobrança automática — cada mês é um novo pagamento, feito por você, e a assinatura só ativa após a confirmação do Stripe. A cota não tem valor em dinheiro, não é transferível e não se combina, na mesma leitura, com crédito de indicação ou com o desconto de primeira compra.
+
 INDICAÇÃO
 1 crédito de leitura grátis a cada 3 amigos qualificados (conta criada com seu código + primeira leitura grátis feita), limitado a 1 vez a cada 15 dias. Créditos extras ficam guardados e liberam após 15 dias.
 
@@ -99,6 +135,7 @@ Seus dados (nome, e-mail, WhatsApp e perguntas) são usados apenas para entregar
   <button data-view="inicio" class="active">🏠 Início</button>
   <button data-view="leitura">🔮 Pergunta</button>
   <button data-view="minhas">📜 Tiragens</button>
+  <button data-view="carta-dia">☀️ Carta do dia</button>
   <button data-view="politicas">📋 Políticas</button>
 </nav>
 
