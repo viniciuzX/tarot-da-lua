@@ -357,9 +357,31 @@ const routes = {
   'GET /api/orders/:code': async (req, res, body, params) => { const u = requireAuth(req, res); if (!u) return; const o = db.orders.find(x => x.code === params.code && x.userId === u.id); if (!o) return sendJson(res, 404, { error: 'Pedido não encontrado.' }); sendJson(res, 200, { order: o }); },
   'POST /webhook/stripe': async (req, res, _body, _p, raw) => {
     if (process.env.STRIPE_WEBHOOK_SECRET) {
-      const sig = req.headers['stripe-signature'] || '';
-      const h = crypto.createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(raw).digest('hex');
-      if (!sig.includes(h)) return sendJson(res, 400, { error: 'Assinatura do webhook inválida.' });
+      // Stripe assina com HMAC-SHA256(segredo, `${t}.${corpo bruto}`) e envia
+      // o header como `t=<unix>,v1=<hex>` (pode haver mais de um v1 na rotação).
+      const header = req.headers['stripe-signature'] || '';
+      let ts = null; const sigs = [];
+      for (const part of header.split(',')) {
+        const i = part.indexOf('=');
+        if (i < 0) continue;
+        const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
+        if (k === 't') ts = v;
+        else if (k === 'v1') sigs.push(v);
+      }
+      const tsNum = Number(ts);
+      const fresh = Number.isInteger(tsNum) && Math.abs(Date.now() / 1000 - tsNum) <= 300;
+      let ok = false;
+      if (fresh && sigs.length) {
+        const expected = crypto.createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET)
+          .update(`${ts}.`).update(raw).digest();
+        ok = sigs.some(s => {
+          try {
+            const got = Buffer.from(s, 'hex');
+            return got.length === expected.length && crypto.timingSafeEqual(got, expected);
+          } catch { return false; }
+        });
+      }
+      if (!ok) return sendJson(res, 400, { error: 'Assinatura do webhook inválida.' });
     }
     let ev; try { ev = JSON.parse(raw.toString()); } catch { return sendJson(res, 400, { error: 'Webhook inválido.' }); }
     if (ev.type === 'checkout.session.completed') {
